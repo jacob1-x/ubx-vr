@@ -32,17 +32,83 @@
         <div style="text-align: center; margin: 10px 0; color: #666;">- OR PASTE YOUR A-FRAME HTML CODE BELOW -</div>
 
         <!-- Code Editor Box -->
-        <textarea id="codeEditor" placeholder="<html>&#10;  <head>&#10;    <script src='https://aframe.io'></script>&#10;  </head>&#10;..."></textarea>
+        <textarea id="codeEditor" placeholder="Paste your VR code here..."></textarea>
         
-        <button class="btn" onclick="launchGame()">⚡ Launch in VR ⚡</button>
+        <button class="btn" onclick="launchGame()">⚡ Launch Engine ⚡</button>
     </div>
 
-    <!-- The Game Player Engine -->
-    <!-- CRITICAL: allow-xr-spatial-tracking is required to let the iframe talk to the VR headset -->
+    <!-- The game viewer engine -->
     <iframe id="vrRunner" allow="xr-spatial-tracking; gamepad; gyroscope; accelerometer" allowfullscreen></iframe>
 
     <script>
-        // Read file contents if uploaded
+        // Updated template introducing a keyboard controller engine for PC play
+        const starterTemplate = `<html>
+  <head>
+    <script src="https://aframe.io"><\/script>
+    <script>
+      // 1. Component to animate the synthwave scrolling floor
+      AFRAME.registerComponent('moving-grid', {
+        tick: function (time, timeDelta) {
+          let material = this.el.getObject3D('mesh').material;
+          if(material.map) material.map.offset.y -= 0.0006 * timeDelta;
+        }
+      });
+
+      // 2. Component for snapping the runner side-to-side on a PC keyboard
+      AFRAME.registerComponent('pc-runner-controls', {
+        init: function () {
+          this.currentLane = 0; // -1 = Left, 0 = Center, 1 = Right
+          this.laneWidth = 3;   // Distance between lanes
+          
+          window.addEventListener('keydown', (e) => {
+            if (e.key === 'a' || e.key === 'ArrowLeft') {
+              if (this.currentLane > -1) this.currentLane--;
+            }
+            if (e.key === 'd' || e.key === 'ArrowRight') {
+              if (this.currentLane < 1) this.currentLane++;
+            }
+            
+            // Instantly update target X coordinate based on active lane
+            let targetX = this.currentLane * this.laneWidth;
+            this.el.setAttribute('position', {x: targetX, y: 1.6, z: 0});
+          });
+        }
+      });
+    <\/script>
+  </head>
+  <body>
+    <!-- Disable standard WASD so it doesn't conflict with our lane system -->
+    <a-scene scene-settings>
+      <a-assets>
+        <canvas id="gridCanvas" width="128" height="128"></canvas>
+      </a-assets>
+
+      <!-- Neon Retro Sun -->
+      <a-circle color="#FF007F" radius="15" position="0 8 -40" material="shader: flat"></a-circle>
+      
+      <!-- Moving Synthwave Floor Grid -->
+      <a-plane position="0 0 0" rotation="-90 0 0" width="100" height="100" 
+               material="color: #000; src: #gridCanvas; repeat: 20 20;" moving-grid></a-plane>
+
+      <a-sky color="#0d0211"></a-sky>
+
+      <!-- The Rig holding the Camera gets our custom PC controls component -->
+      
+        
+      
+    </a-scene>
+
+    <script>
+      let ctx = document.getElementById('gridCanvas').getContext('2d');
+      ctx.fillStyle = '#000'; ctx.fillRect(0,0,128,128);
+      ctx.strokeStyle = '#00FFFF'; ctx.lineWidth = 4;
+      ctx.strokeRect(0,0,128,128);
+    <\/script>
+  </body>
+</html>`;
+
+        document.getElementById('codeEditor').value = starterTemplate;
+
         function handleFileSelect(event) {
             const file = event.target.files[0];
             if (!file) return;
@@ -53,7 +119,6 @@
             reader.readAsText(file);
         }
 
-        // Generate Blob URL and trigger VR Game
         function launchGame() {
             const userCode = document.getElementById('codeEditor').value;
             if (!userCode.trim()) {
@@ -61,16 +126,18 @@
                 return;
             }
 
-            // Create a temporary sandboxed URL from the string code
             const blob = new Blob([userCode], { type: 'text/html' });
             const blobURL = URL.createObjectURL(blob);
 
             const iframe = document.getElementById('vrRunner');
             iframe.src = blobURL;
             iframe.style.display = 'block';
-
-            // Scroll down to the viewport automatically
             iframe.scrollIntoView({ behavior: 'smooth' });
+
+            // CRITICAL FOR PC CONTROLS: Click inside the iframe automatically to give it focus
+            iframe.addEventListener('load', () => {
+                iframe.contentWindow.focus();
+            });
         }
     </script>
 </body>
